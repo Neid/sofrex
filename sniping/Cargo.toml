@@ -1,0 +1,45 @@
+[package]
+name = "sniping"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+mm = { path = "../mm" }
+entity = { path = "../entity" }
+binance-rs-async = {git = "https://github.com/Neid/binance-rs-async"}
+kucoin_api = {git = "https://github.com/Neid/kucoin_api"}
+mexc-rs = {git = "https://github.com/Neid/mexc-rs"}
+mexc-pb = {git = "https://github.com/Neid/mexc-pb"}
+
+futures = "0.3"
+num = "0.4"
+anyhow = "1.0"
+thiserror = "2"
+dotenv = "0.15.0"
+tracing-subscriber = "0.3"
+tracing = "*"
+tracing-appender = "0.2"
+tokio = { version = "1.2", features = ["full", "tracing"] }
+rust_decimal = "1.26.1"
+rust_decimal_macros = "1.26.1"
+chrono = "0.4"
+chrono-tz = "0.10"
+async-trait = "0.1.73"
+tui = "0.19.0"
+rand = "0.6.5"
+reqwest = { version ="0.12", default-features = false, features = ["rustls-tls-webpki-roots", "json", "cookies"]}
+serde = { version = "1.0.192", features = ["derive"] }
+serde_json = "1.0"
+#surrealdb = { version = "1" }
+sea-orm = { version="1.1", features = [ "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros", "debug-print", "mock" ]}
+clap = { version = "4.5.20", features = ["derive"] }
+
+ratatui = "0.29.0"
+#tui = "0.19.0"
+crossterm = { version="0.28", features = ["event-stream"] }
+openssl = { version = "0.10", features = ["vendored"] }
+
+handlebars = "6.3"
+peroxide = "0.39"
+uuid = "1.18"
+nanoid = "0.4"

@@ -1,0 +1,27 @@
+appenders:
+    stdout:
+        kind: console
+        encoder:
+            pattern: "{d(%Y-%m-%d %H:%M:%S)} [{f}:{L}] {h({l})} {m}{n}"
+        filters:
+            - kind: threshold
+              level: info
+    output_file:
+        kind: file
+        path: "output.log"
+        encoder:
+            pattern: "{d(%Y-%m-%d %H:%M:%S)} [{f}:{L}]{I} {h({l})} {M}: {m}{n}"
+        filters:
+            - kind: threshold
+              level: debug
+root:
+    #level: info
+    appenders:
+        - stdout
+        - output_file
+
+loggers:
+    output:
+        level: debug
+        appenders:
+            - output_file

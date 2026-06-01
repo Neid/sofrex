@@ -1,0 +1,114 @@
+[package]
+name = "mm"
+version = "0.2.0"
+authors = ["Piotr <sofre@protonmail.com>"]
+edition = "2024"
+default-run = "mm"
+
+[dependencies]
+plotters = { version = "0.3", default-features = false, features = ["svg_backend", "full_palette", "area_series", "line_series", "histogram", "point_series"] }
+anyhow = "1.0"
+thiserror = "2"
+dotenv = "0.15.0"
+futures = "0.3"
+debug_print = "1.0.0"
+rand = "0.8.5"
+tokio = { version = "1.37", features = ["full", "tracing"] }
+async-stream = "0.3.3"
+
+#rustls = { version="0.23", features = ["dangerous_configuration"]}
+rustls = "0.23.36"
+tokio-tungstenite = {version = "0.21", features = ["rustls-tls-webpki-roots"]}
+ib = { git = "https://github.com/Neid/ib-rs" }
+reqwest = { version ="0.13", default-features = false, features = ["blocking", "query", "rustls", "json", "cookies", "http2"]}
+http = "1.4"
+
+
+serde = "1.0"
+serde_json = { version = "1.0", features = ["raw_value"] }
+serde_repr = "0.1"
+serde_qs = "0.13"
+serde_urlencoded = "0.7.1"
+rust_decimal = "1.26.1"
+rust_decimal_macros = "1.26.1"
+num = "0.4.0"
+num_enum = "0.7"
+log = "0.4"
+env_logger = "0.11"
+test-log = "0.2"
+colored = "2"
+ring = "0.17"
+hex = "0.4"
+uuid = {version = "1.16", features = ["v7"]}
+
+#log4rs = "1.2"
+libm = "0.2.2"
+chrono = "0.4"
+chrono-tz = "0.10"
+async-trait = "0.1.73"
+
+entity = { path = "../entity" }
+migration = { path = "../migration" }
+sea-orm = { version = "1.1", features = [ "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "macros", "debug-print", "with-chrono" ] }
+sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls"] }
+#openssl = { version = "0.10", features = ["vendored"] }
+tracing-subscriber = "0.3"
+tracing = "*"
+tracing-appender = "0.2"
+axum = { version="0.7", features = ["ws"]}
+headers = "0.4"
+
+#tch = { version = "0.14", features = ["download-libtorch"] }
+ratatui = "0.29.0"
+#tui = "0.19.0"
+crossterm = { version="0.28", features = ["event-stream"] }
+crossbeam-channel = "0.5.15"
+tungstenite = { version = "0.28.0", features = ["rustls-tls-webpki-roots"] }
+prost = "0.14.1"
+url = "2.5.7"
+
+hypersdk = "0.2.8"
+rpc = { path = "../rpc" }
+binance-rs-async = {git = "https://github.com/Neid/binance-rs-async"}
+mexc-rs = {git = "https://github.com/Neid/mexc-rs"}
+mexc-pb = {git = "https://github.com/Neid/mexc-pb"}
+kucoin_api = {git = "https://github.com/Neid/kucoin_api"}
+clap = { version = "4.5.20", features = ["derive"] }
+core_affinity = "0.8.3"
+once_cell = "1.21.3"
+strum = { version = "0.27", features = ["derive"] }
+sha2 = "0.10.9"
+hmac = "0.12.1"
+base64 = "0.22"
+nanoid = "0.4.0"
+nalgebra = "0.34.1"
+rand_distr = "0.5"
+
+[dependencies.peroxide]
+version = "0.38"
+default-features = false
+features = ["default"]
+
+[features]
+integration = []
+
+[dev-dependencies]
+ctor = "0.2.0"
+
+
+[[bin]]
+name = "mm"
+path = "src/main.rs"
+
+[[test]]
+name = "bitget_integration"
+path = "tests/integration/bitget.rs"
+required-features = ["integration"]
+
+#[patch.crates-io]
+#crank = { path = "../serum-dex-fork/dex/crank" }
+#serum_dex = { path = "../serum-dex-fork/dex" }
+#serum-common = { path = "../serum-dex-fork/common" }
+
+
+

@@ -1,0 +1,65 @@
+syntax = "proto3";
+package strategy;
+
+service StrategyStream {
+  rpc Subscribe(SubscribeRequest) returns (stream StrategySnapshot);
+  rpc Control(ControlRequest) returns (ControlResponse);
+}
+
+message SubscribeRequest {}
+
+message BalanceEntry {
+  string asset     = 1;
+  double free      = 2;
+  double locked    = 3;
+}
+
+message TradeEvent {
+  int64  ts_ms  = 1;
+  double price  = 2;
+  double qty    = 3;
+  bool   is_buy = 4;
+}
+
+message StrategySnapshot {
+  double realized_pnl       = 1;
+  double pnl_per_min        = 2;
+  double fees_paid          = 3;
+  double sharpe             = 4;
+  double toxicity_1m        = 5;
+  double toxicity_5m        = 6;
+  double toxic_fill_pct     = 7;
+  double adverse_move_100ms = 8;
+  double adverse_move_500ms = 9;
+  double fill_rate          = 10;
+  double cancel_rate        = 11;
+  double fill_imbalance     = 12;
+  double position           = 13;
+  int64  updated_at_ms      = 14;
+  double mid_price          = 15;
+  bool   strategy_running   = 16;
+  string symbol             = 17;
+  string exchange           = 18;
+  repeated BalanceEntry balances = 19;
+  repeated TradeEvent    trades  = 20;
+  // CVM / Cartea-Jaimungal model fields (zero for other strategies)
+  double gamma              = 21;
+  double kappa              = 22;
+  double half_spread_bps    = 23;
+  double reservation_price  = 24;
+}
+
+enum ControlAction {
+  START   = 0;
+  STOP    = 1;
+  FLATTEN = 2;
+}
+
+message ControlRequest {
+  ControlAction action = 1;
+}
+
+message ControlResponse {
+  bool   ok      = 1;
+  string message = 2;
+}

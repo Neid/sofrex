@@ -1,0 +1,100 @@
+{% extends "charts_base.html" %}
+
+{% block title %}wmid{% endblock %}
+{% block sub_wmid_active %}text-gray-200 bg-gray-800{% endblock %}
+
+{% block charts_content %}
+<div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+  <div class="flex items-center justify-between mb-3">
+    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Weighted Mid Price</span>
+    <span id="ws-status" class="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-500">connecting…</span>
+  </div>
+  <div id="wmid-chart" style="height: 500px;"></div>
+</div>
+
+<script>
+const COLORS  = ['#34d399','#60a5fa','#fbbf24','#f87171','#a78bfa','#fb923c'];
+const MAX_PTS = 300;
+const series  = {};
+const colorMap = {};
+let colorIdx = 0;
+
+function getColor(id) {
+  if (!colorMap[id]) colorMap[id] = COLORS[colorIdx++ % COLORS.length];
+  return colorMap[id];
+}
+
+const chart = echarts.init(document.getElementById('wmid-chart'), 'dark');
+chart.setOption({
+  backgroundColor: 'transparent',
+  animation: false,
+  legend: { top: 4, textStyle: { color: '#9ca3af', fontSize: 11 } },
+  grid: { left: 60, right: 20, top: 40, bottom: 36 },
+  tooltip: {
+    trigger: 'axis',
+    backgroundColor: '#1f2937',
+    borderColor: '#374151',
+    textStyle: { color: '#d1d5db', fontSize: 11, fontFamily: 'monospace' },
+  },
+  xAxis: {
+    type: 'time',
+    axisLine: { lineStyle: { color: '#374151' } },
+    axisLabel: { color: '#6b7280', fontSize: 10 },
+    splitLine: { lineStyle: { color: '#1f2937' } },
+  },
+  yAxis: {
+    type: 'value',
+    scale: true,
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: '#6b7280', fontSize: 10 },
+    splitLine: { lineStyle: { color: '#1f2937' } },
+  },
+  series: [],
+});
+window.addEventListener('resize', () => chart.resize());
+
+function applyData() {
+  const s = Object.entries(series).map(([id, pts]) => ({
+    name: id,
+    type: 'line',
+    data: pts,
+    symbol: 'none',
+    lineStyle: { color: getColor(id), width: 1.5 },
+  }));
+  chart.setOption({ series: s }, { replaceMerge: ['series'] });
+}
+
+function connectWs() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/ws/charts`);
+  const statusEl = document.getElementById('ws-status');
+
+  ws.onopen = () => {
+    statusEl.textContent = 'live';
+    statusEl.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400';
+  };
+  ws.onclose = () => {
+    statusEl.textContent = 'reconnecting…';
+    statusEl.className = 'text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-500';
+    setTimeout(connectWs, 2000);
+  };
+  ws.onerror = () => ws.close();
+
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.type === 'history') {
+      for (const [id, pts] of Object.entries(msg.data))
+        series[id] = pts.map(p => [p.ts, p.wmid]);
+    } else if (msg.type === 'point') {
+      const p = msg.data;
+      if (!series[p.market_id]) series[p.market_id] = [];
+      series[p.market_id].push([p.ts, p.wmid]);
+      if (series[p.market_id].length > MAX_PTS) series[p.market_id].shift();
+    }
+    applyData();
+  };
+}
+connectWs();
+</script>
+{% endblock %}

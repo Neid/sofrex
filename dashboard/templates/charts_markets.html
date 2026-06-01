@@ -1,0 +1,35 @@
+{% extends "charts_base.html" %}
+
+{% block title %}markets{% endblock %}
+{% block sub_markets_active %}text-gray-200 bg-gray-800{% endblock %}
+
+{% block charts_content %}
+<div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+  <table class="w-full text-xs">
+    <thead>
+      <tr class="border-b border-gray-800">
+        <th class="px-4 py-2.5 text-left text-gray-500 font-semibold uppercase tracking-wider">Exchange</th>
+        <th class="px-4 py-2.5 text-left text-gray-500 font-semibold uppercase tracking-wider">Type</th>
+        <th class="px-4 py-2.5 text-left text-gray-500 font-semibold uppercase tracking-wider">Name</th>
+        <th class="px-4 py-2.5 text-left text-gray-500 font-semibold uppercase tracking-wider">Base</th>
+        <th class="px-4 py-2.5 text-left text-gray-500 font-semibold uppercase tracking-wider">Quote</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for m in markets %}
+      <tr class="border-t border-gray-800 hover:bg-gray-800/50 transition-colors">
+        <td class="px-4 py-2.5 text-gray-300">{{ m.exchange }}</td>
+        <td class="px-4 py-2.5 text-gray-500">{{ m.market_type }}</td>
+        <td class="px-4 py-2.5 text-gray-100 font-semibold">{{ m.name }}</td>
+        <td class="px-4 py-2.5 text-gray-400">{{ m.base }}</td>
+        <td class="px-4 py-2.5 text-gray-400">{{ m.quote }}</td>
+      </tr>
+    {% else %}
+      <tr>
+        <td colspan="5" class="px-4 py-8 text-center text-gray-600">No markets configured</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

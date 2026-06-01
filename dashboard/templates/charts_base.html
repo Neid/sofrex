@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block nav_charts_active %}text-gray-200 bg-gray-800{% endblock %}
+
+{% block content %}
+<!-- Charts sub-nav -->
+<nav class="flex items-center gap-0.5 mb-4">
+  <a href="/charts/markets"
+     class="text-xs px-2.5 py-1 rounded transition-colors {% block sub_markets_active %}text-gray-500 hover:text-gray-300{% endblock %}">
+    markets
+  </a>
+  <a href="/charts/wmid"
+     class="text-xs px-2.5 py-1 rounded transition-colors {% block sub_wmid_active %}text-gray-500 hover:text-gray-300{% endblock %}">
+    wmid
+  </a>
+  <a href="/charts/one"
+     class="text-xs px-2.5 py-1 rounded transition-colors {% block sub_one_active %}text-gray-500 hover:text-gray-300{% endblock %}">
+    one
+  </a>
+</nav>
+{% block charts_content %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,701 @@
+{% extends "base.html" %}
+
+{% block title %}{{ label }}{% endblock %}
+{% block nav_charts_active %}text-gray-500 hover:text-gray-300{% endblock %}
+
+{% block summary_bar %}
+<div hx-get="/tab/{{ tab_id }}/summary"
+     hx-trigger="load, every 5s"
+     hx-swap="innerHTML"
+     class="border-b border-gray-800 px-6 py-2 min-h-[2.25rem]">
+  <span class="text-gray-700 text-xs">loading…</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<script>const TAB_ID = '{{ tab_id }}';</script>
+
+<!-- ── microalpha status bar ─────────────────────────────────────────────── -->
+<div class="flex items-center justify-between bg-gray-900 border border-gray-800 rounded-lg px-4 py-2 mb-1">
+  <div class="flex items-center gap-3">
+    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">{{ label }}</span>
+    <span id="ma-status-dot" class="inline-block w-2 h-2 rounded-full bg-gray-600"></span>
+    <span id="ma-status-text" class="text-xs font-mono text-gray-500">disconnected</span>
+  </div>
+  <div class="flex items-center gap-2">
+    <button id="btn-start"
+            onclick="sendControl('start')"
+            class="text-xs px-3 py-1 rounded bg-emerald-900 text-emerald-300 hover:bg-emerald-800 transition-colors disabled:opacity-40"
+            title="Start strategy">Start</button>
+    <button id="btn-stop"
+            onclick="sendControl('stop')"
+            class="text-xs px-3 py-1 rounded bg-amber-900 text-amber-300 hover:bg-amber-800 transition-colors disabled:opacity-40"
+            title="Stop strategy (keep open positions)">Stop</button>
+    <button id="btn-flatten"
+            onclick="sendControl('flatten')"
+            class="text-xs px-3 py-1 rounded bg-red-900 text-red-300 hover:bg-red-800 transition-colors disabled:opacity-40"
+            title="Cancel all orders and flatten inventory to zero">Flatten</button>
+    <span id="ma-cmd-result" class="text-xs font-mono text-gray-600 ml-2"></span>
+  </div>
+</div>
+
+<!-- ── Metrics panels ──────────────────────────────────────────────────── -->
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4">
+
+  <!-- Panel 1: PnL + Health -->
+  <div id="panel-pnl" class="bg-gray-900 border border-gray-800 rounded-lg p-4 transition-colors">
+    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">PnL + Health</div>
+    <div id="pnl-realized" class="text-2xl font-bold tabular-nums text-gray-100 mb-3">—</div>
+    <div class="space-y-1.5 text-xs">
+      <div class="flex justify-between">
+        <span class="text-gray-600">rate</span>
+        <span id="pnl-per-min" class="font-mono text-gray-300">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">fees</span>
+        <span id="pnl-fees" class="font-mono text-gray-400">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">sharpe</span>
+        <span id="pnl-sharpe" class="font-mono text-gray-300">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 2: Toxicity -->
+  <div id="panel-tox" class="bg-gray-900 border border-gray-800 rounded-lg p-4 transition-colors">
+    <div class="flex items-center gap-2 mb-3">
+      <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Toxicity</span>
+      <span class="text-xs text-amber-700 font-semibold">edge</span>
+    </div>
+    <div class="space-y-1.5 text-xs">
+      <div class="flex justify-between">
+        <span class="text-gray-600">1m avg</span>
+        <span id="tox-1m" class="font-mono font-semibold">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">5m avg</span>
+        <span id="tox-5m" class="font-mono">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">toxic fills</span>
+        <span id="tox-fill-pct" class="font-mono">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">adv 100ms</span>
+        <span id="tox-adv-100ms" class="font-mono">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">adv 500ms</span>
+        <span id="tox-adv-500ms" class="font-mono">—</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 3: Execution -->
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Execution</div>
+    <div class="space-y-1.5 text-xs">
+      <div class="flex justify-between">
+        <span class="text-gray-600">fill rate</span>
+        <span id="exec-fill-rate" class="font-mono text-gray-300">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">cancel rate</span>
+        <span id="exec-cancel-rate" class="font-mono text-gray-300">—</span>
+      </div>
+      <div class="flex justify-between items-center mt-3">
+        <span class="text-gray-600">imbalance</span>
+        <span id="exec-imbal" class="font-mono font-semibold">—</span>
+      </div>
+      <div class="relative h-1.5 bg-gray-800 rounded-full overflow-hidden mt-1">
+        <div id="exec-imbal-bar"
+             class="absolute left-0 top-0 h-full rounded-full transition-all duration-500"
+             style="width:50%;background:#34d399"></div>
+        <div class="absolute left-1/2 top-0 h-full w-px bg-gray-600"></div>
+      </div>
+      <div class="flex justify-between text-gray-600 mt-0.5">
+        <span>bid</span><span>ask</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel 4: Inventory -->
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Inventory</span>
+      <span id="inv-position" class="text-xs font-mono font-semibold text-gray-200">—</span>
+    </div>
+    <div id="exposure-chart" style="height:112px;"></div>
+  </div>
+
+</div>
+
+<!-- ── PnL panel + Earnings chart ────────────────────────────────────── -->
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Realised PnL (DB)</span>
+      <span id="pnl-db-refresh" class="text-xs text-gray-600">—</span>
+    </div>
+    <div class="flex items-baseline gap-3 mb-3">
+      <span id="db-pnl-value" class="text-2xl font-bold tabular-nums text-gray-100">—</span>
+      <span id="db-pnl-bps"   class="text-sm font-mono text-gray-400">—</span>
+    </div>
+    <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs mb-3">
+      <div class="flex justify-between">
+        <span class="text-gray-600">period</span>
+        <span id="db-period" class="font-mono text-gray-400 truncate max-w-[120px]">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">fills</span>
+        <span id="db-fills" class="font-mono text-gray-300">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">net pos</span>
+        <span id="db-net-pos" class="font-mono text-gray-300">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">two-way vol</span>
+        <span id="db-volume" class="font-mono text-gray-300">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">avg buy</span>
+        <span id="db-avg-buy" class="font-mono text-gray-400">—</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-gray-600">avg sell</span>
+        <span id="db-avg-sell" class="font-mono text-gray-400">—</span>
+      </div>
+    </div>
+    <div id="db-hours" class="space-y-0.5 text-xs"></div>
+  </div>
+
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Earnings</span>
+      <span id="db-earnings-latest" class="text-xs font-mono text-gray-300">—</span>
+    </div>
+    <div id="earnings-chart" style="height: 192px;"></div>
+  </div>
+
+</div>
+
+<!-- ── Balance panel ──────────────────────────────────────────────────── -->
+<div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+  <div class="flex items-center justify-between mb-3">
+    <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Exchange Balances</span>
+    <span id="balance-refresh" class="text-xs text-gray-600">—</span>
+  </div>
+  <div id="balance-table" class="text-xs font-mono">
+    <div class="grid grid-cols-3 text-gray-600 border-b border-gray-800 pb-1 mb-1">
+      <span>Asset</span><span class="text-right">Free</span><span class="text-right">Locked</span>
+    </div>
+    <div id="balance-rows" class="space-y-0.5"></div>
+  </div>
+</div>
+
+<!-- ── Price chart + strategy stats ──────────────────────────────────── -->
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Mid Price</span>
+      <span id="ws-status"
+            class="text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-500">
+        connecting…
+      </span>
+    </div>
+    <div id="price-chart" style="height: 288px;"></div>
+  </div>
+
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Strategy Stats</span>
+      <span class="text-xs text-gray-600">auto-refresh 5s</span>
+    </div>
+    <div id="stats-grid"></div>
+  </div>
+
+</div>
+
+<script>
+// ── ECharts ────────────────────────────────────────────────────────────────
+const chart = echarts.init(document.getElementById('price-chart'), 'dark');
+chart.setOption({
+  backgroundColor: 'transparent',
+  animation: false,
+  grid: { left: 56, right: 12, top: 10, bottom: 36 },
+  tooltip: {
+    trigger: 'item',
+    backgroundColor: '#1f2937',
+    borderColor: '#374151',
+    textStyle: { color: '#d1d5db', fontSize: 11, fontFamily: 'monospace' },
+    formatter: params => {
+      if (params.seriesIndex === 0) {
+        const d = new Date(params.value[0]);
+        return `${d.toLocaleTimeString()} &nbsp; <b>${params.value[1].toFixed(4)}</b>`;
+      }
+      const d = new Date(params.value[0]);
+      const side = params.seriesIndex === 1 ? '<span style="color:#10b981">BUY</span>' : '<span style="color:#f87171">SELL</span>';
+      return `${d.toLocaleTimeString()}<br/>${side} &nbsp; <b>${params.value[1].toFixed(4)}</b><br/>qty &nbsp; ${params.value[2].toFixed(6)}`;
+    },
+  },
+  xAxis: {
+    type: 'time',
+    axisLine: { lineStyle: { color: '#374151' } },
+    axisLabel: { color: '#6b7280', fontSize: 10 },
+    splitLine: { lineStyle: { color: '#1f2937' } },
+  },
+  yAxis: {
+    type: 'value',
+    scale: true,
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: '#6b7280', fontSize: 10 },
+    splitLine: { lineStyle: { color: '#1f2937' } },
+  },
+  series: [
+    {
+      name: 'Mid',
+      type: 'line',
+      data: [],
+      symbol: 'none',
+      lineStyle: { color: '#34d399', width: 1.5 },
+      areaStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+          { offset: 0, color: 'rgba(52,211,153,0.18)' },
+          { offset: 1, color: 'rgba(52,211,153,0)' },
+        ]),
+      },
+    },
+    {
+      name: 'Buy',
+      type: 'scatter',
+      data: [],
+      symbolSize: 7,
+      itemStyle: { color: '#10b981', borderColor: '#065f46', borderWidth: 1 },
+      z: 10,
+    },
+    {
+      name: 'Sell',
+      type: 'scatter',
+      data: [],
+      symbolSize: 7,
+      itemStyle: { color: '#f87171', borderColor: '#7f1d1d', borderWidth: 1 },
+      z: 10,
+    },
+  ],
+});
+window.addEventListener('resize', () => chart.resize());
+
+// ── WebSocket ──────────────────────────────────────────────────────────────
+const CHART_WINDOW_MS = 5 * 3600 * 1000; // 5 hours
+let seriesData = [];
+let buyData    = [];
+let sellData   = [];
+
+function pruneByTime(arr, cutoffTs) {
+  while (arr.length > 0 && arr[0][0] < cutoffTs) arr.shift();
+}
+
+function pruneAll() {
+  const cutoff = Date.now() - CHART_WINDOW_MS;
+  pruneByTime(seriesData, cutoff);
+  pruneByTime(buyData,    cutoff);
+  pruneByTime(sellData,   cutoff);
+}
+
+function pushTrade(t) {
+  const pt = [t.ts, t.price, t.qty];
+  if (t.is_buy) buyData.push(pt); else sellData.push(pt);
+}
+
+function redrawChart() {
+  chart.setOption({ series: [
+    { data: seriesData },
+    { data: buyData },
+    { data: sellData },
+  ]});
+}
+
+function connectWs() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/tab/${TAB_ID}/ws`);
+  const statusEl = document.getElementById('ws-status');
+
+  ws.onopen = () => {
+    statusEl.textContent = 'live';
+    statusEl.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400';
+  };
+  ws.onclose = () => {
+    statusEl.textContent = 'reconnecting…';
+    statusEl.className = 'text-xs px-2 py-0.5 rounded-full bg-gray-800 text-gray-500';
+    setTimeout(connectWs, 2000);
+  };
+  ws.onerror = () => ws.close();
+  ws.onmessage = ({ data }) => {
+    const msg = JSON.parse(data);
+    if (msg.type === 'history') {
+      seriesData = msg.data.map(p => [p.ts, p.value]);
+      buyData = []; sellData = [];
+      (msg.trades || []).forEach(pushTrade);
+      pruneAll();
+    } else if (msg.type === 'point') {
+      seriesData.push([msg.data.ts, msg.data.value]);
+      pruneAll();
+    } else if (msg.type === 'trade') {
+      pushTrade(msg.data);
+    }
+    redrawChart();
+  };
+}
+connectWs();
+
+// ── Grid.js ────────────────────────────────────────────────────────────────
+const fmtDecimal = v => v != null ? String(v) : '—';
+const fmtTime   = v => v ? new Date(v).toLocaleTimeString() : '—';
+
+const grid = new gridjs.Grid({
+  columns: [
+    { name: 'Symbol',    width: '90px' },
+    { name: 'Exchange',  width: '110px' },
+    { name: 'Position',  width: '90px',  formatter: fmtDecimal },
+    { name: 'PnL bps',   width: '80px',  formatter: fmtDecimal },
+    { name: 'PnL value', width: '90px',  formatter: fmtDecimal },
+    { name: 'Trades',    width: '70px' },
+    { name: 'Win %',     width: '70px',  formatter: fmtDecimal },
+    { name: 'Updated',   formatter: v => gridjs.html(`<span class="text-gray-500">${fmtTime(v)}</span>`) },
+  ],
+  server: {
+    url: `/tab/${TAB_ID}/api/stats`,
+    then: rows => rows.map(s => [
+      s.symbol, s.exchange,
+      s.position, s.pnl_bps, s.pnl_value,
+      s.trade_count, s.win_rate,
+      s.updated_at,
+    ]),
+    handle: res => res.ok ? res.json() : Promise.reject('stats fetch failed'),
+  },
+  sort: true,
+  className: { container: 'overflow-x-auto' },
+}).render(document.getElementById('stats-grid'));
+
+setInterval(() => grid.forceRender(), 5000);
+
+// ── Metrics panels ─────────────────────────────────────────────────────────
+function toxColor(v)   { return v < 0.3 ? '#34d399' : v < 0.6 ? '#fbbf24' : '#f87171'; }
+function pnlColor(v)   { return v >= 0  ? '#34d399' : '#f87171'; }
+function imbalColor(v) { const d = Math.abs(v - 0.5); return d < 0.1 ? '#34d399' : d < 0.2 ? '#fbbf24' : '#f87171'; }
+function advColor(v)   { return v > -1  ? '#34d399' : v > -3   ? '#fbbf24' : '#f87171'; }
+
+function setEl(id, text, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text;
+  if (color) el.style.color = color;
+}
+
+async function refreshMetrics() {
+  let m;
+  try { m = await fetch(`/tab/${TAB_ID}/api/metrics`).then(r => r.json()); } catch { return; }
+
+  const pnl    = parseFloat(m.realized_pnl);
+  const rate   = parseFloat(m.pnl_per_min);
+  const sharpe = m.sharpe;
+  const tox1   = m.toxicity_1m;
+  const tox5   = m.toxicity_5m;
+  const imbal  = m.fill_imbalance;
+
+  setEl('pnl-realized', pnl.toFixed(4),  pnlColor(pnl));
+  setEl('pnl-per-min',  `${rate >= 0 ? '+' : ''}${rate.toFixed(4)}/min`, pnlColor(rate));
+  setEl('pnl-fees',     parseFloat(m.fees_paid).toFixed(4));
+  setEl('pnl-sharpe',   sharpe.toFixed(2), sharpe >= 1 ? '#34d399' : sharpe >= 0 ? '#fbbf24' : '#f87171');
+
+  setEl('tox-1m',        tox1.toFixed(3),                  toxColor(tox1));
+  setEl('tox-5m',        tox5.toFixed(3),                  toxColor(tox5));
+  setEl('tox-fill-pct',  `${m.toxic_fill_pct.toFixed(1)}%`, toxColor(m.toxic_fill_pct / 100));
+  setEl('tox-adv-100ms', `${m.adverse_move_100ms.toFixed(2)} bps`, advColor(m.adverse_move_100ms));
+  setEl('tox-adv-500ms', `${m.adverse_move_500ms.toFixed(2)} bps`, advColor(m.adverse_move_500ms));
+  const panelTox = document.getElementById('panel-tox');
+  if (panelTox) {
+    const bad = tox1 > 0.6 || m.adverse_move_100ms < -3;
+    panelTox.style.borderColor = bad ? '#7f1d1d' : '';
+    panelTox.style.background  = bad ? 'rgba(127,29,29,0.12)' : '';
+  }
+
+  setEl('exec-fill-rate',   `${m.fill_rate.toFixed(1)}/min`);
+  setEl('exec-cancel-rate', `${m.cancel_rate.toFixed(1)}/min`);
+  const bidPct = (imbal * 100).toFixed(1);
+  const askPct = (100 - imbal * 100).toFixed(1);
+  setEl('exec-imbal', `B ${bidPct}%  A ${askPct}%`, imbalColor(imbal));
+  const bar = document.getElementById('exec-imbal-bar');
+  if (bar) { bar.style.width = `${imbal * 100}%`; bar.style.background = imbalColor(imbal); }
+
+  setEl('inv-position', parseFloat(m.position).toFixed(4));
+}
+refreshMetrics();
+setInterval(refreshMetrics, 2000);
+
+// ── Exposure chart ─────────────────────────────────────────────────────────
+const expChart = echarts.init(document.getElementById('exposure-chart'), 'dark');
+expChart.setOption({
+  backgroundColor: 'transparent',
+  animation: false,
+  grid: { left: 44, right: 6, top: 4, bottom: 20 },
+  xAxis: {
+    type: 'time',
+    axisLine: { lineStyle: { color: '#374151' } },
+    axisLabel: { color: '#6b7280', fontSize: 9 },
+    splitLine: { show: false },
+  },
+  yAxis: {
+    type: 'value',
+    scale: true,
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: { color: '#6b7280', fontSize: 9 },
+    splitLine: { lineStyle: { color: '#1f2937' } },
+    splitNumber: 2,
+  },
+  series: [{
+    type: 'line',
+    data: [],
+    symbol: 'none',
+    lineStyle: { color: '#60a5fa', width: 1.5 },
+    areaStyle: {
+      color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        { offset: 0, color: 'rgba(96,165,250,0.2)' },
+        { offset: 1, color: 'rgba(96,165,250,0)' },
+      ]),
+    },
+    markLine: {
+      silent: true,
+      symbol: 'none',
+      data: [{ yAxis: 0, lineStyle: { color: '#374151', type: 'solid', width: 1 } }],
+    },
+  }],
+});
+window.addEventListener('resize', () => expChart.resize());
+
+async function refreshExposure() {
+  let pts;
+  try { pts = await fetch(`/tab/${TAB_ID}/api/exposure`).then(r => r.json()); } catch { return; }
+  expChart.setOption({ series: [{ data: pts.map(p => [p.ts, p.position]) }] });
+}
+refreshExposure();
+setInterval(refreshExposure, 5000);
+
+// ── Earnings chart ─────────────────────────────────────────────────────────
+const earningsChart = echarts.init(document.getElementById('earnings-chart'), 'dark');
+earningsChart.setOption({
+  backgroundColor: 'transparent',
+  animation: false,
+  grid: { left: 52, right: 12, top: 8, bottom: 28 },
+  tooltip: {
+    trigger: 'axis',
+    backgroundColor: '#1f2937',
+    borderColor: '#374151',
+    textStyle: { color: '#d1d5db', fontSize: 11, fontFamily: 'monospace' },
+    formatter: params => {
+      const p = params[0];
+      const d = new Date(p.value[0]);
+      const v = p.value[1];
+      return `${d.toLocaleTimeString()} &nbsp; <b>${v >= 0 ? '+' : ''}${v.toFixed(4)} USDT</b>`;
+    },
+  },
+  xAxis: {
+    type: 'time',
+    axisLine: { lineStyle: { color: '#374151' } },
+    axisLabel: { color: '#6b7280', fontSize: 9 },
+    splitLine: { show: false },
+  },
+  yAxis: {
+    type: 'value',
+    scale: true,
+    axisLine: { show: false },
+    axisTick: { show: false },
+    axisLabel: {
+      color: '#6b7280', fontSize: 9,
+      formatter: v => (v >= 0 ? '+' : '') + v.toFixed(2),
+    },
+    splitLine: { lineStyle: { color: '#1f2937' } },
+  },
+  series: [{
+    type: 'line',
+    data: [],
+    symbol: 'none',
+    lineStyle: { color: '#a78bfa', width: 1.5 },
+    areaStyle: {
+      color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        { offset: 0, color: 'rgba(167,139,250,0.22)' },
+        { offset: 1, color: 'rgba(167,139,250,0)' },
+      ]),
+    },
+    markLine: {
+      silent: true,
+      symbol: 'none',
+      data: [{ yAxis: 0, lineStyle: { color: '#374151', type: 'solid', width: 1 } }],
+    },
+  }],
+});
+window.addEventListener('resize', () => earningsChart.resize());
+
+// ── DB PnL panel ───────────────────────────────────────────────────────────
+function pnlColor2(v) { return v >= 0 ? '#34d399' : '#f87171'; }
+
+async function refreshDbPnl() {
+  let report, pts;
+  try {
+    [report, pts] = await Promise.all([
+      fetch(`/tab/${TAB_ID}/api/pnl`).then(r => r.json()),
+      fetch(`/tab/${TAB_ID}/api/earnings`).then(r => r.json()),
+    ]);
+  } catch { return; }
+
+  if (!report) return;
+  const s = report.summary;
+
+  const pnl    = parseFloat(s.net_pnl_usdt);
+  const bought = parseFloat(s.total_bought);
+  const sold   = parseFloat(s.total_sold);
+  const twoWay = bought + sold;
+  const halfVol = twoWay / 2;
+  const avgPx  = (parseFloat(s.avg_buy_price) + parseFloat(s.avg_sell_price)) / 2;
+  const bps    = halfVol > 0 && avgPx > 0 ? (pnl / halfVol / avgPx) * 10000 : 0;
+
+  const pnlEl = document.getElementById('db-pnl-value');
+  if (pnlEl) {
+    pnlEl.textContent = `${pnl >= 0 ? '+' : ''}${pnl.toFixed(4)} USDT`;
+    pnlEl.style.color = pnlColor2(pnl);
+  }
+  const bpsEl = document.getElementById('db-pnl-bps');
+  if (bpsEl) {
+    bpsEl.textContent = `${bps >= 0 ? '+' : ''}${bps.toFixed(2)} bps/leg`;
+    bpsEl.style.color = pnlColor2(bps);
+  }
+
+  const periodEl = document.getElementById('db-period');
+  if (periodEl && s.first_order) {
+    periodEl.textContent = new Date(s.first_order).toLocaleDateString();
+  }
+
+  setEl('db-fills', s.total_fills);
+  const netPos = parseFloat(s.net_position);
+  const netPosEl = document.getElementById('db-net-pos');
+  if (netPosEl) {
+    netPosEl.textContent = `${netPos >= 0 ? '+' : ''}${netPos.toFixed(4)}`;
+    netPosEl.style.color = Math.abs(netPos) < 0.01 ? '#34d399' : '#fbbf24';
+  }
+  setEl('db-volume',   `${twoWay.toFixed(3)} SOL`);
+  setEl('db-avg-buy',  parseFloat(s.avg_buy_price).toFixed(4));
+  setEl('db-avg-sell', parseFloat(s.avg_sell_price).toFixed(4));
+
+  const hoursEl = document.getElementById('db-hours');
+  if (hoursEl && report.by_hour && report.by_hour.length > 0) {
+    hoursEl.innerHTML = report.by_hour.map(h => {
+      const hpnl  = parseFloat(h.pnl_usdt);
+      const color = pnlColor2(hpnl);
+      const hour  = new Date(h.hour).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `<div class="flex justify-between font-mono">
+        <span class="text-gray-600">${hour}</span>
+        <span class="text-gray-500">${parseFloat(h.bought_qty).toFixed(2)}B / ${parseFloat(h.sold_qty).toFixed(2)}S</span>
+        <span style="color:${color}">${hpnl >= 0 ? '+' : ''}${hpnl.toFixed(4)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  const refEl = document.getElementById('pnl-db-refresh');
+  if (refEl) refEl.textContent = `updated ${new Date().toLocaleTimeString()}`;
+
+  if (pts && pts.length > 0) {
+    const latest    = pts[pts.length - 1].pnl;
+    const latestEl  = document.getElementById('db-earnings-latest');
+    if (latestEl) {
+      latestEl.textContent = `${latest >= 0 ? '+' : ''}${latest.toFixed(4)} USDT`;
+      latestEl.style.color = pnlColor2(latest);
+    }
+    const lineColor = pnlColor2(latest);
+    earningsChart.setOption({
+      series: [{
+        data: pts.map(p => [p.ts, p.pnl]),
+        lineStyle: { color: lineColor },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: latest >= 0 ? 'rgba(52,211,153,0.2)' : 'rgba(248,113,113,0.2)' },
+            { offset: 1, color: 'rgba(0,0,0,0)' },
+          ]),
+        },
+      }],
+    });
+  }
+}
+refreshDbPnl();
+setInterval(refreshDbPnl, 10000);
+
+// ── Connection status + controls ───────────────────────────────────────────
+async function refreshMaStatus() {
+  let data;
+  try { data = await fetch(`/tab/${TAB_ID}/api/status`).then(r => r.json()); } catch { return; }
+  const connected = data.connected;
+  const dot  = document.getElementById('ma-status-dot');
+  const text = document.getElementById('ma-status-text');
+  if (dot)  { dot.className  = `inline-block w-2 h-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-gray-600'}`; }
+  if (text) {
+    text.textContent = connected ? 'connected' : 'disconnected';
+    text.className   = `text-xs font-mono ${connected ? 'text-emerald-400' : 'text-gray-500'}`;
+  }
+  ['btn-start','btn-stop','btn-flatten'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !connected;
+  });
+}
+refreshMaStatus();
+setInterval(refreshMaStatus, 3000);
+
+// ── Balance panel ─────────────────────────────────────────────────────────
+async function refreshBalances() {
+  let balances;
+  try { balances = await fetch(`/tab/${TAB_ID}/api/balances`).then(r => r.json()); } catch { return; }
+  const rowsEl = document.getElementById('balance-rows');
+  const refEl  = document.getElementById('balance-refresh');
+  if (!rowsEl) return;
+  if (!balances || balances.length === 0) {
+    rowsEl.innerHTML = '<div class="text-gray-600">no balances</div>';
+  } else {
+    rowsEl.innerHTML = balances.map(b => {
+      const free   = b.free.toFixed(6).replace(/\.?0+$/, '') || '0';
+      const locked = b.locked > 0 ? b.locked.toFixed(6).replace(/\.?0+$/, '') : '—';
+      return `<div class="grid grid-cols-3 text-gray-300">
+        <span class="text-gray-400">${b.asset}</span>
+        <span class="text-right">${free}</span>
+        <span class="text-right ${b.locked > 0 ? 'text-amber-400' : 'text-gray-600'}">${locked}</span>
+      </div>`;
+    }).join('');
+  }
+  if (refEl) refEl.textContent = `updated ${new Date().toLocaleTimeString()}`;
+}
+refreshBalances();
+setInterval(refreshBalances, 30000);
+
+async function sendControl(action) {
+  const resultEl = document.getElementById('ma-cmd-result');
+  if (resultEl) resultEl.textContent = `sending ${action}…`;
+  try {
+    const res = await fetch(`/tab/${TAB_ID}/api/control`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    }).then(r => r.json());
+    if (resultEl) {
+      resultEl.textContent = res.ok ? `✓ ${action}` : `✗ ${res.message}`;
+      resultEl.style.color = res.ok ? '#34d399' : '#f87171';
+      setTimeout(() => { if (resultEl) { resultEl.textContent = ''; resultEl.style.color = ''; } }, 4000);
+    }
+  } catch (e) {
+    if (resultEl) { resultEl.textContent = `✗ ${e}`; resultEl.style.color = '#f87171'; }
+  }
+}
+</script>
+{% endblock %}

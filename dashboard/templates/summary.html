@@ -1,0 +1,21 @@
+<div class="flex items-center gap-3 text-xs">
+  <span class="font-semibold text-gray-400">{{ label }}</span>
+  <span class="inline-block w-1.5 h-1.5 rounded-full {% if connected %}bg-emerald-400{% else %}bg-gray-600{% endif %}"></span>
+  <span class="{% if connected %}text-emerald-400{% else %}text-gray-500{% endif %}">
+    {% if connected %}connected{% else %}disconnected{% endif %}
+  </span>
+  {% if let Some(id) = strategy_db_id %}
+  <a href="/diag/{{ id }}" target="_blank"
+     class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-xs font-bold bg-blue-700 hover:bg-blue-600 text-white transition-colors whitespace-nowrap">
+    📊 Diagnose
+  </a>
+  {% endif %}
+  {% if connected %}
+  <span class="text-gray-700">·</span>
+  <span class="text-gray-500">pos</span>
+  <span class="font-mono text-amber-300">{{ position_str }}</span>
+  <span class="text-gray-700">·</span>
+  <span class="text-gray-500">pnl</span>
+  <span class="font-mono {% if pnl_positive %}text-emerald-400{% else %}text-red-400{% endif %}">{{ pnl_str }}</span>
+  {% endif %}
+</div>

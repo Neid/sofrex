@@ -1,0 +1,15 @@
+[workspace]
+members = ["mm", "fdusd", "entity", "migration", "sniping", "microprice", "rpc", "dashboard", "options"]
+default-members = ["mm"]
+resolver = "2"
+
+# The mexc-rs fork still references mexc-pb by local path; redirect it to the
+# published fork so a fresh clone resolves without the sibling checkout.
+[patch."https://github.com/Neid/mexc-rs"]
+mexc-pb = { git = "https://github.com/Neid/mexc-pb" }
+
+[profile.release]
+opt-level = 2
+
+[profile.dev]
+split-debuginfo = "unpacked"

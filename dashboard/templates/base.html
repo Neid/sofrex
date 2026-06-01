@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}sofreo{% endblock %} · sofreo</title>
+  <!-- Tailwind CSS (CDN; swap for local build in production) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: { fontFamily: { mono: ['ui-monospace', 'SFMono-Regular', 'monospace'] } } }
+    }
+  </script>
+  <!-- HTMx -->
+  <script src="https://unpkg.com/htmx.org@2.0.3" defer></script>
+  <!-- ECharts -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <!-- Grid.js -->
+  <link  href="https://cdn.jsdelivr.net/npm/gridjs@6.0.6/dist/theme/mermaid.min.css" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/gridjs@6.0.6/dist/gridjs.umd.js"></script>
+  <style>
+    /* Grid.js dark theme overrides */
+    .gridjs-wrapper { border-color: #1f2937 !important; border-radius: 0.5rem !important; }
+    .gridjs-table  { background: transparent !important; width: 100% !important; }
+    th.gridjs-th   { background: #111827 !important; color: #6b7280 !important;
+                     border-color: #1f2937 !important; font-size: 0.7rem;
+                     text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+    td.gridjs-td   { background: transparent !important; color: #d1d5db !important;
+                     border-color: #1f2937 !important; font-size: 0.8rem; }
+    tr:hover td.gridjs-td { background: #1f2937 !important; }
+    .gridjs-footer { background: transparent !important; border-color: #1f2937 !important; }
+    .gridjs-search input { background: #1f2937 !important; color: #d1d5db !important;
+                           border-color: #374151 !important; }
+  </style>
+</head>
+<body class="h-full bg-gray-950 text-gray-100 font-mono">
+
+  <!-- Top nav -->
+  <header class="border-b border-gray-800 px-6 py-3 flex items-center gap-2">
+    <span class="text-emerald-400 font-bold tracking-tight mr-2">sofreo</span>
+    <nav class="flex items-center gap-0.5 flex-1" id="tab-nav">
+      <!-- populated by JS -->
+    </nav>
+    <a href="/charts/wmid"
+       class="text-xs px-2.5 py-1 rounded transition-colors {% block nav_charts_active %}text-gray-500 hover:text-gray-300{% endblock %}">
+      charts
+    </a>
+    <form method="POST" action="/logout" class="ml-2">
+      <button type="submit" class="text-xs text-gray-600 hover:text-gray-400 transition-colors">
+        logout
+      </button>
+    </form>
+  </header>
+  <script>
+  async function renderTabs() {
+    try {
+      const conns = await fetch('/api/connections').then(r => r.json());
+      const nav = document.getElementById('tab-nav');
+      if (!nav) return;
+      const cur = window.location.pathname;
+      nav.innerHTML = conns.map(c => {
+        const active = cur.startsWith('/tab/' + c.id);
+        const dot = c.connected ? 'bg-emerald-400' : 'bg-gray-600';
+        const cls = active
+          ? 'text-gray-200 bg-gray-800'
+          : 'text-gray-500 hover:text-gray-300';
+        const id = c.id.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `<span class="relative inline-flex items-center group">` +
+          `<a href="/tab/${c.id}" class="text-xs pl-2.5 pr-1 py-1 rounded-l transition-colors flex items-center gap-1.5 ${cls}">` +
+            `<span class="inline-block w-1.5 h-1.5 rounded-full ${dot}"></span>${c.label}` +
+          `</a>` +
+          `<button onclick="closeTab(event,'${id}')" title="Close" ` +
+            `class="text-xs pr-1.5 py-1 rounded-r transition-colors ${active ? 'text-gray-500 bg-gray-800 hover:text-red-400' : 'text-gray-700 hover:text-red-400'} opacity-0 group-hover:opacity-100">` +
+            `✕` +
+          `</button>` +
+        `</span>`;
+      }).join('') +
+      `<a href="/connections" class="text-xs px-2.5 py-1 rounded transition-colors text-gray-500 hover:text-gray-300 ml-1">+</a>`;
+    } catch (_) {}
+  }
+
+  async function closeTab(e, id) {
+    e.preventDefault();
+    e.stopPropagation();
+    await fetch('/api/connections/' + id, { method: 'DELETE' });
+    if (window.location.pathname.startsWith('/tab/' + id)) {
+      window.location.href = '/';
+    } else {
+      await renderTabs();
+    }
+  }
+
+  renderTabs();
+  </script>
+
+  <!-- Summary bar slot — filled by child templates -->
+  {% block summary_bar %}{% endblock %}
+
+  <main class="p-6 space-y-4">
+    {% block content %}{% endblock %}
+  </main>
+
+</body>
+</html>

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}connections{% endblock %}
+
+{% block content %}
+<div class="max-w-lg space-y-6">
+
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Active Connections</div>
+    {% if connections.is_empty() %}
+    <p class="text-gray-600 text-sm">No connections configured.</p>
+    {% else %}
+    <div class="space-y-2">
+      {% for conn in connections %}
+      <div class="flex items-center gap-3 text-sm">
+        <span class="inline-block w-2 h-2 rounded-full {% if conn.connected %}bg-emerald-400{% else %}bg-gray-600{% endif %}"></span>
+        <a href="/tab/{{ conn.id }}" class="text-gray-200 hover:text-white font-medium">{{ conn.label }}</a>
+        <span class="text-gray-600 font-mono text-xs truncate">{{ conn.addr }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if !known_strategies.is_empty() %}
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Known Strategies</div>
+    <div id="strategy-list" class="space-y-2 mb-4">
+      {% for s in known_strategies %}
+      {% if let Some(addr) = s.grpc_addr %}
+      <label class="flex items-center gap-3 text-sm cursor-pointer select-none">
+        <input type="checkbox" class="strategy-cb accent-emerald-500 w-4 h-4"
+               data-label="{{ s.name }}"
+               data-addr="{{ addr }}">
+        <span class="text-gray-200 font-medium">{{ s.name }}</span>
+        <span class="text-gray-600 font-mono text-xs truncate">{{ addr }}</span>
+      </label>
+      {% endif %}
+      {% endfor %}
+    </div>
+    <button id="connect-selected"
+            class="text-xs px-4 py-1.5 rounded bg-emerald-900 text-emerald-300 hover:bg-emerald-800 transition-colors disabled:opacity-40"
+            disabled>
+      Connect Selected
+    </button>
+  </div>
+
+  <script>
+    const cbs = document.querySelectorAll('.strategy-cb');
+    const btn = document.getElementById('connect-selected');
+
+    function updateBtn() {
+      btn.disabled = ![...cbs].some(c => c.checked);
+    }
+    cbs.forEach(cb => cb.addEventListener('change', updateBtn));
+
+    btn.addEventListener('click', async () => {
+      const checked = [...cbs].filter(c => c.checked);
+      btn.disabled = true;
+      btn.textContent = 'Connecting…';
+      let lastTabUrl = '/connections';
+      for (const cb of checked) {
+        const body = new URLSearchParams({ label: cb.dataset.label, addr: cb.dataset.addr });
+        const resp = await fetch('/api/connections', { method: 'POST', body, redirect: 'follow' });
+        if (resp.redirected) lastTabUrl = new URL(resp.url).pathname;
+      }
+      window.location.href = lastTabUrl;
+    });
+  </script>
+  {% endif %}
+
+  <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+    <div class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Add Connection</div>
+    <form method="POST" action="/api/connections" class="space-y-3">
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">Label</label>
+        <input type="text" name="label" placeholder="Microalpha SOLUSDT"
+               class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-100 focus:outline-none focus:border-gray-500"
+               required>
+      </div>
+      <div>
+        <label class="text-xs text-gray-500 block mb-1">gRPC Address</label>
+        <input type="text" name="addr" placeholder="http://127.0.0.1:50051"
+               class="w-full bg-gray-800 border border-gray-700 rounded px-3 py-1.5 text-sm text-gray-100 font-mono focus:outline-none focus:border-gray-500"
+               required>
+      </div>
+      <button type="submit"
+              class="text-xs px-4 py-1.5 rounded bg-emerald-900 text-emerald-300 hover:bg-emerald-800 transition-colors">
+        Connect
+      </button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

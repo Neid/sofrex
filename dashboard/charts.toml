@@ -1,0 +1,16 @@
+# Markets to subscribe to for the /charts live price feed.
+# Dashboard opens direct WebSocket connections to these exchanges —
+# no running mm strategy required.
+#
+# exchange:    Binance | Mexc | Kucoin | Hyperliquid
+# market_type: Spot | Perpetual
+
+[[markets]]
+exchange    = "Binance"
+market_type = "Perpetual"
+name        = "SOLUSDT"
+
+[[markets]]
+exchange    = "Mexc"
+market_type = "Spot"
+name        = "SOLUSDT"

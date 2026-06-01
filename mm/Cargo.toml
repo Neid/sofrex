@@ -19,7 +19,6 @@ async-stream = "0.3.3"
 #rustls = { version="0.23", features = ["dangerous_configuration"]}
 rustls = "0.23.36"
 tokio-tungstenite = {version = "0.21", features = ["rustls-tls-webpki-roots"]}
-ib = { git = "https://github.com/Neid/ib-rs" }
 reqwest = { version ="0.13", default-features = false, features = ["blocking", "query", "rustls", "json", "cookies", "http2"]}
 http = "1.4"
 
